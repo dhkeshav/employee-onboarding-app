@@ -1,0 +1,107 @@
+.toolbar {
+    display: flex;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    align-items: center;
+}
+
+.right-controls {
+    margin-left: auto;
+}
+
+.summary {
+    display: flex;
+    gap: 1rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid #eee;
+    background: #fafafa;
+}
+
+.metric {
+    background: #fff;
+    padding: 0.6rem 0.9rem;
+    border-radius: 8px;
+    text-align: center;
+    min-width: 120px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+
+.metric-value { font-size: 1.1rem; font-weight: 700; }
+.metric-label { font-size: 0.85rem; color: #666; }
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.emp-card {
+    background: white;
+    border-radius: 10px;
+    padding: 0.9rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+}
+
+.card-head {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    cursor:pointer;
+}
+
+.head-left { display:flex; flex-direction:column; gap:0.15rem; }
+
+.card-title { font-weight:700; font-size:1.05rem; }
+.card-sub { color:#666; font-size:0.9rem; }
+.manager { color:#888; font-size:0.85rem; }
+
+.badges { display:flex; gap:0.5rem; margin-top:0.6rem; }
+.badge {
+    padding:0.35rem 0.6rem;
+    border-radius:12px;
+    color:white;
+    font-size:0.75rem;
+    font-weight:600;
+}
+.badge.success { background:#2e844a; }
+.badge.warning { background:#ffb75d; color:#000; }
+.badge.danger { background:#ba0517; }
+.badge.neutral { background:#8e8e8e; }
+
+.actions { margin-top:0.6rem; display:flex; align-items:center; gap:0.5rem; }
+.inline-spinner { margin-left:0.5rem; }
+
+.tasks { margin-top:0.9rem; border-top:1px dashed #eee; padding-top:0.6rem; }
+.task-row { display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid #f4f4f4; }
+.task-name { font-weight:600; }
+.task-meta { color:#777; font-size:0.85rem; margin-top:0.15rem; }
+.task-badge-completed { background:#2e844a; color:white; padding:4px 8px; border-radius:12px; font-size:0.8rem; }
+.task-badge-inprogress { background:#ffb75d; color:black; padding:4px 8px; border-radius:12px; font-size:0.8rem; }
+.task-badge-notstarted { background:#8e8e8e; color:white; padding:4px 8px; border-radius:12px; font-size:0.8rem; }
+.task-badge-neutral { background:#cfcfcf; color:#333; padding:4px 8px; border-radius:12px; font-size:0.8rem; }
+
+.empty, .no-tasks { text-align:center; color:#666; font-style:italic; padding:1rem; }
+.new-btn {
+    margin-left: 0.75rem;
+}
+
+.slds-modal {
+    z-index: 10000;
+    width: 600px;
+}
+
+.slds-modal__header_empty {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.slds-modal__content lightning-input {
+    margin-bottom: 0.5rem;
+}
+
+/* ensure backdrop covers page */
+.slds-backdrop {
+    z-index: 9000;
+}

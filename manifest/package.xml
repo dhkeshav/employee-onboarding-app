@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+
+    <!-- Custom Objects -->
+    <types>
+        <members>Employee__c</members>
+        <members>Onboarding_Task__c</members>
+        <name>CustomObject</name>
+    </types>
+
+    <!-- Apex Classes -->
+    <types>
+        <members>OnboardingService</members>
+        <members>OnboardingCopilotService</members>
+        <name>ApexClass</name>
+    </types>
+
+    <!-- Lightning Web Components -->
+    <types>
+        <members>employeeOnboardingDashboard</members>
+        <members>onboardingCopilot</members>
+        <name>LightningComponentBundle</name>
+    </types>
+
+    <!-- Flows -->
+    <types>
+        <members>Create_Onboarding_Tasks</members>
+        <name>Flow</name>
+    </types>
+
+    <!-- Static Resource -->
+    <types>
+        <members>AiImage</members>
+        <name>StaticResource</name>
+    </types>
+
+    <!-- Named Credential (optional, for API integration) -->
+    <types>
+        <members>BackgroundCheckProvider</members>
+        <name>NamedCredential</name>
+    </types>
+
+    <version>59.0</version>
+</Package>

@@ -1,0 +1,50 @@
+<template>
+    <div class="copilot-container">
+        <div class="copilot-header">
+            <img src={copilotImg} alt="Onboarding Copilot" class="avatar" />
+            <div>
+                <h2 class="title">Onboarding Copilot 🤖</h2>
+                <p class="subtitle">Your AI assistant for smart HR insights</p>
+            </div>
+        </div>
+
+        <div class="chat-window">
+            <template if:true={loading}>
+                <div class="bubble bot typing">
+                    <span class="dots"><span></span><span></span><span></span></span>
+                </div>
+            </template>
+
+            <template for:each={suggestions} for:item="s">
+                <div key={s.id} class={s.bubbleClass}>
+                    <p class="message">{s.message}</p>
+
+                    <template if:true={s.hasAction}>
+                        <div class="actions">
+                            <lightning-button 
+                                variant="brand-outline" 
+                                label={s.actionLabel} 
+                                data-id={s.id} 
+                                onclick={handleAction}>
+                            </lightning-button>
+
+                            <lightning-button 
+                                variant="neutral" 
+                                label="Ignore" 
+                                data-id={s.id} 
+                                onclick={handleIgnore}>
+                            </lightning-button>
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </div>
+
+        <div class="footer">
+            <lightning-button variant="neutral" label="Refresh" onclick={loadSuggestions}></lightning-button>
+            <template if:true={lastRefresh}>
+                <span class="timestamp">Last updated: {lastRefresh}</span>
+            </template>
+        </div>
+    </div>
+</template>

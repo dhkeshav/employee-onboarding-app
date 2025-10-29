@@ -1,0 +1,105 @@
+.copilot-container {
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    padding: 1rem 1.2rem;
+    font-family: 'Salesforce Sans', Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.copilot-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-bottom: 1px solid #e5e5e5;
+    padding-bottom: .5rem;
+}
+
+.avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: inline-block;
+}
+
+.title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #032d60;
+}
+.subtitle {
+    font-size: 0.8rem;
+    color: #6b6b6b;
+}
+
+.chat-window {
+    flex: 1;
+    overflow-y: auto;
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .8rem;
+}
+
+.bubble {
+    padding: .8rem 1rem;
+    border-radius: 1rem;
+    max-width: 100%;
+    animation: fadeIn 0.3s ease;
+}
+.bubble.bot {
+    align-self: flex-start;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.08);
+}
+.bubble.info { background: #e8f4ff; color: #032d60; }
+.bubble.warning { background: #fff6e5; color: #664d03; }
+.bubble.critical { background: #ffeaea; color: #8b0000; }
+
+.typing {
+    background: #f0f4f7;
+    width: 60px;
+    display: flex;
+    justify-content: center;
+}
+.dots span {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin: 0 3px;
+    background: #888;
+    border-radius: 50%;
+    animation: blink 1s infinite;
+}
+.dots span:nth-child(2) { animation-delay: 0.2s; }
+.dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink {
+    0%, 100% { opacity: 0.2; transform: translateY(0); }
+    50% { opacity: 1; transform: translateY(-4px); }
+}
+
+.actions {
+    display: flex;
+    gap: .5rem;
+    margin-top: .5rem;
+}
+
+.footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #eee;
+    padding-top: .5rem;
+    margin-top: .5rem;
+}
+.timestamp {
+    font-size: 0.75rem;
+    color: #888;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
