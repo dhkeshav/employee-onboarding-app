@@ -1,196 +1,179 @@
 public with sharing class OnboardingCopilotService {
-    // DTO for suggestions shown in LWC
+
     public class Suggestion {
         @AuraEnabled public String id;
         @AuraEnabled public String message;
-        @AuraEnabled public String severity; // Info / Warning / Critical
-        @AuraEnabled public String actionType; // sendReminder / scheduleReview / none
+        @AuraEnabled public String severity;
+        @AuraEnabled public String actionType;
         @AuraEnabled public List<Id> relatedEmployeeIds;
-        public Suggestion(String id, String message, String severity, String actionType, List<Id> relatedEmployeeIds) {
-            this.id = id;
-            this.message = message;
-            this.severity = severity;
-            this.actionType = actionType;
-            this.relatedEmployeeIds = relatedEmployeeIds;
-        }
+        public Suggestion() { relatedEmployeeIds = new List<Id>(); }
     }
 
-    /**
-     * Returns a list of "AI-like" onboarding suggestions
-     * Used by the Copilot LWC
-     */
+    // ---------------------------
+    // MAIN AI INSIGHTS
+    // ---------------------------
     @AuraEnabled(cacheable=true)
     public static List<Suggestion> getSuggestions() {
         List<Suggestion> out = new List<Suggestion>();
 
         // 1️⃣ Overdue Document tasks
-        List<Onboarding_Task__c> overdueDocs = [
+        List<Onboarding_Task__c> overdueTasks = [
             SELECT Id, Employee__c
             FROM Onboarding_Task__c
             WHERE Task_Type__c = 'Document'
-            AND Status__c != 'Completed'
-            AND Due_Date__c < :Date.today()
-            ORDER BY Due_Date__c ASC
-            LIMIT 10
+              AND Status__c != 'Completed'
+              AND Due_Date__c < :Date.today()
+            LIMIT 50
         ];
-        if (!overdueDocs.isEmpty()) {
+        if (!overdueTasks.isEmpty()) {
             Set<Id> empIds = new Set<Id>();
-            for (Onboarding_Task__c t : overdueDocs) empIds.add(t.Employee__c);
-            out.add(new Suggestion(
-                'overdue_docs',
-                empIds.size() + ' employees have overdue document submissions. Send reminders to managers?',
-                'Critical',
-                'sendReminder',
-                new List<Id>(empIds)
-            ));
+            for (Onboarding_Task__c t : overdueTasks) if (t.Employee__c != null) empIds.add(t.Employee__c);
+            Suggestion s = new Suggestion();
+            s.id = 'overdue-' + String.valueOf(Datetime.now().getTime());
+            s.message = empIds.size() + ' employees have overdue document submissions. Send reminders?';
+            s.severity = 'Critical';
+            s.actionType = 'sendReminder';
+            s.relatedEmployeeIds = new List<Id>(empIds);
+            out.add(s);
         }
 
         // 2️⃣ Flagged background checks
-        List<Employee__c> flagged = [
-            SELECT Id
-            FROM Employee__c
-            WHERE Background_Check_Status__c = 'Flagged'
-            LIMIT 10
+        List<Employee__c> flaggedEmps = [
+            SELECT Id FROM Employee__c WHERE Background_Check_Status__c = 'Flagged' LIMIT 50
         ];
-        if (!flagged.isEmpty()) {
-            List<Id> fIds = new List<Id>();
-            for (Employee__c e : flagged) fIds.add(e.Id);
-            out.add(new Suggestion(
-                'flagged_bg',
-                fIds.size() + ' background checks are flagged. Schedule manager review?',
-                'Warning',
-                'scheduleReview',
-                fIds
-            ));
+        if (!flaggedEmps.isEmpty()) {
+            Suggestion s2 = new Suggestion();
+            s2.id = 'flagged-' + String.valueOf(Datetime.now().getTime());
+            s2.message = flaggedEmps.size() + ' background checks are flagged. Schedule manager review?';
+            s2.severity = 'Warning';
+            s2.actionType = 'scheduleReview';
+            for (Employee__c e : flaggedEmps) s2.relatedEmployeeIds.add(e.Id);
+            out.add(s2);
         }
 
-        // 3️⃣ Low progress employees (<50% completion)
-        Map<Id, List<Onboarding_Task__c>> taskMap = new Map<Id, List<Onboarding_Task__c>>();
-        for (Onboarding_Task__c t : [
+        // 3️⃣ Low progress employees
+        List<Onboarding_Task__c> allTasks = [
             SELECT Id, Employee__c, Status__c
             FROM Onboarding_Task__c
             WHERE Employee__c != null
-        ]) {
-            if (!taskMap.containsKey(t.Employee__c))
-                taskMap.put(t.Employee__c, new List<Onboarding_Task__c>());
+        ];
+        Map<Id, List<Onboarding_Task__c>> taskMap = new Map<Id, List<Onboarding_Task__c>>();
+        for (Onboarding_Task__c t : allTasks) {
+            if (!taskMap.containsKey(t.Employee__c)) taskMap.put(t.Employee__c, new List<Onboarding_Task__c>());
             taskMap.get(t.Employee__c).add(t);
         }
 
-        List<Id> lowIds = new List<Id>();
-        for (Id eId : taskMap.keySet()) {
-            List<Onboarding_Task__c> tasks = taskMap.get(eId);
-            if (tasks.isEmpty()) continue;
-
-            Integer total = tasks.size();
-            Integer completed = 0;
-            for (Onboarding_Task__c t : tasks) {
-                if (t.Status__c == 'Completed') completed++;
-            }
-
-            Decimal pct = (Decimal.valueOf(completed) / Decimal.valueOf(total)) * 100;
-            if (pct < 50) lowIds.add(eId);
+        List<Id> lowProgressEmpIds = new List<Id>();
+        for (Id empId : taskMap.keySet()) {
+            List<Onboarding_Task__c> tasks = taskMap.get(empId);
+            Integer total = tasks.size(), completed = 0;
+            for (Onboarding_Task__c t : tasks) if (t.Status__c == 'Completed') completed++;
+            if (total > 0 && (Decimal.valueOf(completed) / total) < 0.5) lowProgressEmpIds.add(empId);
         }
 
-        if (!lowIds.isEmpty()) {
-            // Limit safely without subList error
-            List<Id> limitedIds = new List<Id>();
-            Integer count = Math.min(5, lowIds.size());
-            for (Integer i = 0; i < count; i++) {
-                limitedIds.add(lowIds[i]);
-            }
-
-            out.add(new Suggestion(
-                'low_progress',
-                lowIds.size() + ' employees have low onboarding progress (<50%). Recommend sending nudges.',
-                'Warning',
-                'sendReminder',
-                limitedIds
-            ));
+        if (!lowProgressEmpIds.isEmpty()) {
+            Suggestion s3 = new Suggestion();
+            s3.id = 'lowprogress-' + String.valueOf(Datetime.now().getTime());
+            s3.message = lowProgressEmpIds.size() + ' employees have low onboarding progress. Send reminders?';
+            s3.severity = 'Warning';
+            s3.actionType = 'sendReminder';
+            s3.relatedEmployeeIds = lowProgressEmpIds;
+            out.add(s3);
         }
 
-        // 4️⃣ Positive insight - recently completed employees
-        AggregateResult[] recentCompleted = [
-            SELECT COUNT(Id) cnt
-            FROM Employee__c
-            WHERE Onboarding_Status__c = 'Completed'
-            AND LastModifiedDate = LAST_N_DAYS:7
-        ];
-        if (!recentCompleted.isEmpty()) {
-            Integer cnt = (Integer) recentCompleted[0].get('cnt');
-            if (cnt > 0) {
-                out.add(new Suggestion(
-                    'celebrate',
-                    cnt + ' employees successfully onboarded this week 🎉 Great job HR!',
-                    'Info',
-                    'none',
-                    new List<Id>()
-                ));
-            }
-        }
-
-        // Default fallback
+        // ✅ Default message
         if (out.isEmpty()) {
-            out.add(new Suggestion(
-                'all_ok',
-                'All onboarding tasks are on track 👍',
-                'Info',
-                'none',
-                new List<Id>()
-            ));
+            Suggestion ok = new Suggestion();
+            ok.id = 'ok-' + String.valueOf(Datetime.now().getTime());
+            ok.message = 'All onboarding looks good!';
+            ok.severity = 'Info';
+            ok.actionType = 'none';
+            out.add(ok);
         }
 
         return out;
     }
 
-    /**
-     * Sends reminder emails to managers for given employees.
-     * Returns number of emails sent.
-     */
+    // ---------------------------
+    // MANAGER EMAIL FETCH
+    // ---------------------------
     @AuraEnabled
-    public static Integer sendManagerReminders(List<Id> employeeIds) {
-        if (employeeIds == null || employeeIds.isEmpty()) return 0;
+    public static List<String> getManagerEmails(List<Id> employeeIds) {
+        if (employeeIds == null || employeeIds.isEmpty()) return new List<String>();
+        List<Employee__c> emps = [SELECT Manager__r.Email FROM Employee__c WHERE Id IN :employeeIds];
+        Set<String> emails = new Set<String>();
+        for (Employee__c e : emps) if (e.Manager__r?.Email != null) emails.add(e.Manager__r.Email);
+        return new List<String>(emails);
+    }
 
-        Map<Id, Employee__c> empMap = new Map<Id, Employee__c>(
-            [SELECT Id, Name, Manager__c, Manager__r.Email, Start_Date__c
-             FROM Employee__c
-             WHERE Id IN :employeeIds]
-        );
+    // ---------------------------
+    // SEND REMINDERS (NOW ALSO TO EMPLOYEES)
+    // ---------------------------
+    @AuraEnabled
+    public static Integer sendManagerReminders(List<Id> employeeIds, List<String> overrideEmails) {
+        if ((employeeIds == null || employeeIds.isEmpty()) && (overrideEmails == null || overrideEmails.isEmpty()))
+            return 0;
 
-        Map<String, List<Employee__c>> byManager = new Map<String, List<Employee__c>>();
-        for (Employee__c e : empMap.values()) {
-            if (e.Manager__r != null && e.Manager__r.Email != null) {
-                String mgrEmail = e.Manager__r.Email;
-                if (!byManager.containsKey(mgrEmail))
-                    byManager.put(mgrEmail, new List<Employee__c>());
-                byManager.get(mgrEmail).add(e);
-            }
-        }
+        // Fetch employees and their managers
+        List<Employee__c> emps = [
+            SELECT Id, Name, Email__c, Start_Date__c, Manager__r.Email
+            FROM Employee__c
+            WHERE Id IN :employeeIds
+        ];
 
-        List<Messaging.SingleEmailMessage> emails = new List<Messaging.SingleEmailMessage>();
-        for (String managerEmail : byManager.keySet()) {
-            List<Employee__c> emps = byManager.get(managerEmail);
-
-            String subject = 'Reminder: Pending Onboarding Items for Your Team';
-            String body = 'Hello,\n\nThe following employees have pending onboarding items:\n\n';
-            for (Employee__c e : emps) {
-                body += '- ' + e.Name +
-                    (e.Start_Date__c != null ? ' (Start Date: ' + e.Start_Date__c + ')' : '') + '\n';
-            }
-            body += '\nPlease follow up to ensure onboarding is completed on time.\n\nRegards,\nOnboarding Copilot';
-
+        // 1️⃣ Send to override emails (HR manually provided)
+        if (overrideEmails != null && !overrideEmails.isEmpty()) {
             Messaging.SingleEmailMessage msg = new Messaging.SingleEmailMessage();
-            msg.setToAddresses(new String[]{ managerEmail });
-            msg.setSubject(subject);
-            msg.setPlainTextBody(body);
-            emails.add(msg);
+            msg.setToAddresses(overrideEmails);
+            msg.setSubject('Reminder: Pending Onboarding Items');
+            msg.setPlainTextBody('Hello HR,\n\nPlease review pending onboarding tasks for your employees.\n\nRegards,\nCopilot');
+            Messaging.sendEmail(new Messaging.SingleEmailMessage[]{ msg });
         }
 
-        if (!emails.isEmpty()) {
+        // 2️⃣ Send group emails to each manager
+        Map<String, List<Employee__c>> byManager = new Map<String, List<Employee__c>>();
+        for (Employee__c e : emps) {
+            if (e.Manager__r?.Email != null) {
+                if (!byManager.containsKey(e.Manager__r.Email)) byManager.put(e.Manager__r.Email, new List<Employee__c>());
+                byManager.get(e.Manager__r.Email).add(e);
+            }
+        }
+
+        List<Messaging.SingleEmailMessage> msgs = new List<Messaging.SingleEmailMessage>();
+        for (String mgrEmail : byManager.keySet()) {
+            List<Employee__c> l = byManager.get(mgrEmail);
+            String body = 'Hello,\n\nThe following employees still have pending onboarding tasks:\n';
+            for (Employee__c e : l) body += '- ' + e.Name + '\n';
+            body += '\nPlease ensure they complete onboarding on time.\n\nRegards,\nCopilot';
+            Messaging.SingleEmailMessage msg = new Messaging.SingleEmailMessage();
+            msg.setToAddresses(new String[]{ mgrEmail });
+            msg.setSubject('Reminder: Pending Onboarding Items');
+            msg.setPlainTextBody(body);
+            msgs.add(msg);
+        }
+
+        // 3️⃣ NEW: Send personalized reminder emails to each employee
+        for (Employee__c e : emps) {
+            if (String.isNotBlank(e.Email__c)) {
+                String empBody = 'Hi ' + e.Name + ',\n\nThis is a friendly reminder to complete your onboarding tasks as soon as possible.'
+                               + '\nIf you have any questions, please reach out to HR.'
+                               + '\n\nStart Date: ' + (e.Start_Date__c != null ? e.Start_Date__c.format() : 'Not Set')
+                               + '\n\nRegards,\nOnboarding Copilot';
+                Messaging.SingleEmailMessage empMsg = new Messaging.SingleEmailMessage();
+                empMsg.setToAddresses(new String[]{ e.Email__c });
+                empMsg.setSubject('Action Required: Complete Your Onboarding Tasks');
+                empMsg.setPlainTextBody(empBody);
+                msgs.add(empMsg);
+            }
+        }
+
+        // Send all messages
+        if (!msgs.isEmpty()) {
             try {
-                Messaging.sendEmail(emails);
-                return emails.size();
+                Messaging.sendEmail(msgs);
+                return msgs.size();
             } catch (Exception ex) {
-                System.debug('Error sending emails: ' + ex.getMessage());
+                System.debug('Email send error: ' + ex.getMessage());
                 return 0;
             }
         }
